@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from ssi_core import ClaimLedger, ClaimNode, CustodyState, load_ledger, save_ledger
 from adapters.sci_workbench.validators import (
     ConservationOfEnergyConstraint,
@@ -6,11 +7,10 @@ from adapters.sci_workbench.validators import (
 )
 
 
-def test_ledger_json_persistence_and_post_reload_rollback(tmp_path: Path):
+def test_ledger_json_persistence_and_post_reload_rollback(tmp_path: Path, test_human_authority):
     ledger_file = tmp_path / "test_ledger.json"
 
-    # 1. Build and populate an initial ledger
-    ledger = ClaimLedger()
+    ledger = ClaimLedger(human_authority=test_human_authority)
     ledger.register_constraint(ConservationOfEnergyConstraint())
     ledger.register_validator(SymPyIdentityValidator())
 
@@ -32,10 +32,9 @@ def test_ledger_json_persistence_and_post_reload_rollback(tmp_path: Path):
         ledger.link_sources(claim.claim_id, ["arXiv:2401.9999"])
         ledger.run_validator(claim.claim_id, "V-SYMPY-ALGEBRA")
 
-    ledger.authorize_action("C-11", human_approver="Dr. Vance")
+    ledger.authorize_action("C-11", approver_id="test-human-001")
     save_ledger(ledger, ledger_file)
 
-    # 2. Reload into a brand-new ClaimLedger instance
     reloaded = ClaimLedger()
     reloaded.register_constraint(ConservationOfEnergyConstraint())
     reloaded.register_validator(SymPyIdentityValidator())
@@ -44,7 +43,6 @@ def test_ledger_json_persistence_and_post_reload_rollback(tmp_path: Path):
     assert reloaded.nodes["C-11"].custody_state == CustodyState.Q5_ACTION_QUALIFIED
     assert len(reloaded.nodes["C-11"].history) == 5
 
-    # 3. Verify that dependency rollbacks still work after reloading from disk
     affected = reloaded.revoke_and_rollback("C-10", reason="Retracted after audit.")
     assert affected == ["C-11"]
     assert reloaded.nodes["C-11"].custody_state == CustodyState.Q1_TAINTED
