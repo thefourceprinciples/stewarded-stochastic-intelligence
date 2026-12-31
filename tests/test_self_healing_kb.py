@@ -5,12 +5,11 @@ from adapters.self_healing_kb.validators import (
 )
 
 
-def test_self_healing_kb_cascades_spec_deprecation():
-    ledger = ClaimLedger()
+def test_self_healing_kb_cascades_spec_deprecation(test_human_authority):
+    ledger = ClaimLedger(human_authority=test_human_authority)
     ledger.register_constraint(DocGovernanceConstraint())
     ledger.register_validator(SchemaAnchorValidator())
 
-    # 1. Core API Spec v1 reaches Q4
     spec = ClaimNode(
         claim_id="SPEC-01",
         statement="Authentication endpoint accepts legacy static API keys.",
@@ -26,7 +25,6 @@ def test_self_healing_kb_cascades_spec_deprecation():
     ledger.run_validator("SPEC-01", "V-KB-SCHEMA-CHECK")
     assert spec.custody_state == CustodyState.Q4_VALIDATED
 
-    # 2. Support Bot Macro depends on SPEC-01 and is cleared for live Q5 responses
     macro = ClaimNode(
         claim_id="BOT-01",
         statement="Auto-reply instructing users to generate a static API key.",
@@ -41,10 +39,9 @@ def test_self_healing_kb_cascades_spec_deprecation():
     ledger.evaluate_constraints("BOT-01")
     ledger.link_sources("BOT-01", ["helpcenter/auth-guide.md"])
     ledger.run_validator("BOT-01", "V-KB-SCHEMA-CHECK")
-    ledger.authorize_action("BOT-01", human_approver="Lead Tech Writer")
+    ledger.authorize_action("BOT-01", approver_id="test-lead-tech-writer")
     assert macro.custody_state == CustodyState.Q5_ACTION_QUALIFIED
 
-    # 3. Security deprecates static API keys -> BOT-01 automatically loses Q5 clearance
     affected = ledger.revoke_and_rollback("SPEC-01", reason="Deprecated in favor of OAuth2 tokens.")
     assert affected == ["BOT-01"]
     assert macro.custody_state == CustodyState.Q1_TAINTED

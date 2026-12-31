@@ -25,6 +25,23 @@ class LedgerEvent:
     details: Dict[str, Any]
 
 
+@dataclass(frozen=True)
+class HumanAuthorization:
+    """A decision returned by a configured, trusted human-authority adapter.
+
+    This value is an audit record, not a self-authenticating credential. The
+    adapter is responsible for authenticating the actor and checking authority,
+    action scope, expiry, revocation and conflicts of interest.
+    """
+
+    actor_id: str
+    action: str
+    subject_id: str
+    decision_id: str
+    authority_ref: str
+    issued_at: str
+
+
 @dataclass
 class ClaimNode:
     claim_id: str

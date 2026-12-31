@@ -42,6 +42,12 @@ Every proposition moves through explicit custody states rather than binary true/
 * **Quarantine Branching:** Coherent hypotheses that violate current domain constraints (`K`) or source-chain policies—but correlate with unexplained empirical anomalies or high-signal leads—are routed to isolated `quarantine/*` branches, preventing dogmatic lock-in or unverified leaks without polluting core memory.
 * **Auditable JSON Persistence:** Full DAG state, dependency edges, and event histories serialize cleanly to disk via `save_ledger()` and `load_ledger()`.
 
+### Human authority boundary
+
+Q5 action authorization and quarantine-to-main merge now require a configured `BaseHumanAuthority` adapter. Without one, the ledger fails closed and leaves the claim state unchanged. The adapter must authenticate the actor and verify authority, action scope, expiry, revocation and applicable conflict-of-interest rules.
+
+The included test adapter is only a deterministic test double; it is not a production identity provider. See [Human Authority Adapter Boundary](docs/HUMAN_AUTHORITY_ADAPTER.md). A returned decision record is audit metadata, not a self-authenticating credential.
+
 ---
 
 ## Domain Adapters (`adapters/`)

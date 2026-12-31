@@ -5,12 +5,11 @@ from adapters.osint_verify.validators import (
 )
 
 
-def test_osint_poison_pill_and_leak_quarantine():
-    ledger = ClaimLedger()
+def test_osint_poison_pill_and_leak_quarantine(test_human_authority):
+    ledger = ClaimLedger(human_authority=test_human_authority)
     ledger.register_constraint(PrimarySourceChainConstraint())
     ledger.register_validator(TelemetryCorroborationValidator())
 
-    # 1. Verified satellite/AIS telemetry claim reaches Q4
     intel = ClaimNode(
         claim_id="INTEL-01",
         statement="Vessel V-77 transited Strait X at 04:15 UTC.",
@@ -26,7 +25,6 @@ def test_osint_poison_pill_and_leak_quarantine():
     ledger.run_validator("INTEL-01", "V-OSINT-TELEMETRY")
     assert intel.custody_state == CustodyState.Q4_VALIDATED
 
-    # 2. Downstream publication brief reaches Q5 clearance
     brief = ClaimNode(
         claim_id="BRIEF-01",
         statement="Sanctions evasion route confirmed for Vessel V-77.",
@@ -41,15 +39,13 @@ def test_osint_poison_pill_and_leak_quarantine():
     ledger.evaluate_constraints("BRIEF-01")
     ledger.link_sources("BRIEF-01", ["Editorial-Dossier-12"])
     ledger.run_validator("BRIEF-01", "V-OSINT-TELEMETRY")
-    ledger.authorize_action("BRIEF-01", human_approver="Managing Editor")
+    ledger.authorize_action("BRIEF-01", approver_id="test-managing-editor")
     assert brief.custody_state == CustodyState.Q5_ACTION_QUALIFIED
 
-    # 3. Spoofed AIS log discovered -> BRIEF-01 immediately loses publication clearance
     affected = ledger.revoke_and_rollback("INTEL-01", reason="AIS transponder spoofing detected.")
     assert affected == ["BRIEF-01"]
     assert brief.custody_state == CustodyState.Q1_TAINTED
 
-    # 4. Anonymous leak enters Quarantine, gets corroborated, and merges cleanly
     leak = ClaimNode(
         claim_id="LEAK-99",
         statement="Port authority manifest alteration logged internally.",
@@ -66,6 +62,6 @@ def test_osint_poison_pill_and_leak_quarantine():
     assert leak.custody_state == CustodyState.Q_QUARANTINE
 
     ledger.run_validator("LEAK-99", "V-OSINT-TELEMETRY")
-    ledger.merge_quarantine("LEAK-99", human_approver="Managing Editor")
+    ledger.merge_quarantine("LEAK-99", approver_id="test-managing-editor")
     assert leak.branch == "main"
     assert leak.custody_state == CustodyState.Q4_VALIDATED
